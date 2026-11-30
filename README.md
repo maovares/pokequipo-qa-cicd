@@ -4,6 +4,8 @@ Arma tu equipo Pokémon de seis y descubre sus debilidades. La app es pequeña a
 
 Material de laboratorio del curso *Aseguramiento de la Calidad del Software* (Tecnológico de Costa Rica).
 
+**→ Lab guide paso a paso: [LABORATORIO.md](LABORATORIO.md)**
+
 ## El pipeline (Quality pipeline)
 
 ```
