@@ -5,6 +5,7 @@ import { PanelEquipo } from './componentes/PanelEquipo';
 import { ResumenDebilidades } from './componentes/ResumenDebilidades';
 import { TarjetaPokemon } from './componentes/TarjetaPokemon';
 import { equipoLleno, estaEnEquipo, type Pokemon } from './dominio/equipo';
+import { etiquetaEntorno } from './entorno';
 import { useEquipo } from './hooks/useEquipo';
 
 type Estado =
@@ -56,7 +57,7 @@ export default function App() {
         </div>
       </main>
       <footer>
-        Datos: <a href="https://pokeapi.co">PokéAPI</a> · Versión {__APP_VERSION__}
+        Datos: <a href="https://pokeapi.co">PokéAPI</a> · Versión {__APP_VERSION__} · {etiquetaEntorno()}
       </footer>
     </>
   );
