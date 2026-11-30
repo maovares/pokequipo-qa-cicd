@@ -6,7 +6,7 @@ import App from '../../src/App';
 import { servidor } from './servidor';
 
 // Pruebas de INTEGRACIÓN de componentes: App + hooks + dominio + cliente de API,
-// con la red reemplazada por MSW.
+// con la red reemplazada por MSW (datos: tests/fixtures).
 async function buscar(texto: string) {
   const usuario = userEvent.setup();
   await usuario.clear(screen.getByLabelText('Buscar Pokémon'));
@@ -15,8 +15,8 @@ async function buscar(texto: string) {
   return usuario;
 }
 
-describe('App', () => {
-  it('busca un Pokémon y muestra sus debilidades', async () => {
+describe('Búsqueda', () => {
+  it('muestra las debilidades de Charizard con su multiplicador', async () => {
     render(<App />);
     await buscar('Charizard');
 
@@ -32,6 +32,20 @@ describe('App', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No existe "agumon"');
   });
 
+  it('muestra un error claro si la API responde algo inesperado', async () => {
+    servidor.use(http.get('https://pokeapi.co/api/v2/pokemon/:nombre', () => HttpResponse.json({ hola: 1 })));
+    render(<App />);
+    await buscar('pikachu');
+    expect(await screen.findByRole('alert')).toHaveTextContent('formato esperado');
+  });
+
+  // TODO (Lab A2): escribe esta prueba (caso POKE en QAtlas con sus pasos).
+  // Usa servidor.use(...) con HttpResponse.error() para simular que no hay red
+  // y verifica el mensaje "No se pudo conectar con la PokéAPI".
+  it.todo('muestra un error cuando no hay conexión con la PokéAPI');
+});
+
+describe('Equipo', () => {
   it('agrega al equipo y no deja agregar el mismo dos veces', async () => {
     render(<App />);
     const usuario = await buscar('pikachu');
@@ -50,16 +64,4 @@ describe('App', () => {
     await usuario.click(screen.getByRole('button', { name: 'Quitar pikachu' }));
     expect(screen.getByText(/Tu equipo está vacío/)).toBeInTheDocument();
   });
-
-  it('muestra un error claro si la API responde algo inesperado', async () => {
-    servidor.use(http.get('https://pokeapi.co/api/v2/pokemon/:nombre', () => HttpResponse.json({ hola: 1 })));
-    render(<App />);
-    await buscar('pikachu');
-    expect(await screen.findByRole('alert')).toHaveTextContent('formato esperado');
-  });
-
-  // TODO (Lab A2): escribe esta prueba.
-  // Usa servidor.use(...) con HttpResponse.error() para simular que no hay red
-  // y verifica el mensaje "No se pudo conectar con la PokéAPI".
-  it.todo('muestra un error cuando no hay conexión con la PokéAPI');
 });

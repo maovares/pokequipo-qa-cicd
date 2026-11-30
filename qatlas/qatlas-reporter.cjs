@@ -6,7 +6,8 @@
  * Sin dependencias (usa `fetch`/`FormData`/`Blob` de Node >= 18). Al terminar
  * la corrida envía los resultados a `POST /test-runs/ingest` — que crea la
  * ejecución si hace falta — y después sube la evidencia (captura, video,
- * trace) de los tests que fallaron a cada caso ejecutado.
+ * trace) a cada caso ejecutado, en el paso que corresponde (ver uploadEvidence)
+ * y según la política de adjuntos por tipo (ver attachmentPolicy).
  *
  * Nunca rompe tu corrida de pruebas: si QAtlas no responde o la configuración
  * está incompleta, avisa por consola y sigue (salvo `failOnError: true`).
@@ -37,6 +38,55 @@ const EXTENSIONS = {
 };
 
 const truthy = (value) => ['1', 'true', 'yes', 'si'].includes(String(value ?? '').toLowerCase());
+
+// Política de evidencia por tipo de adjunto (#701): cada tipo se sube siempre,
+// solo si el test falla, o nunca. Los atajos de antes siguen valiendo.
+const POLICY_VALUES = new Set(['always', 'on-failure', 'never']);
+const ATTACHMENT_KINDS = ['screenshot', 'trace', 'video', 'other'];
+const SHORTCUTS = { failed: 'on-failure', all: 'always', none: 'never' };
+
+/** Opción `attachments` (atajo o por tipo) + variables QATLAS_ATTACH_<TIPO> → { screenshot, trace, video, other }. */
+function attachmentPolicy(option, env = process.env) {
+  let base = option;
+  if (base === undefined || base === null || base === '') base = env.QATLAS_ATTACHMENTS || 'failed';
+  const policy = {};
+  if (typeof base === 'string') {
+    const value = SHORTCUTS[base] ?? base;
+    for (const kind of ATTACHMENT_KINDS) policy[kind] = value;
+  } else {
+    for (const kind of ATTACHMENT_KINDS) policy[kind] = base[kind] ?? 'on-failure';
+  }
+  for (const kind of ATTACHMENT_KINDS) {
+    const fromEnv = env[`QATLAS_ATTACH_${kind.toUpperCase()}`];
+    if (fromEnv) policy[kind] = SHORTCUTS[fromEnv] ?? fromEnv;
+    if (!POLICY_VALUES.has(policy[kind])) policy[kind] = 'on-failure';
+  }
+  return policy;
+}
+
+/** Tipo de evidencia de un adjunto de Playwright. */
+function attachmentKind(attachment) {
+  const type = String(attachment.contentType || '').split(';')[0];
+  if (type.startsWith('image/')) return 'screenshot';
+  if (type.startsWith('video/')) return 'video';
+  if (attachment.name === 'trace' || /trace[^/]*\.zip$/.test(attachment.path || '')) return 'trace';
+  return 'other';
+}
+
+/** ¿Este adjunto se sube, según la política y el estado del test? */
+function shouldUpload(policy, attachment, status) {
+  const rule = policy[attachmentKind(attachment)];
+  return rule === 'always' || (rule === 'on-failure' && status === 'failed');
+}
+
+/** Adjuntos hechos dentro de un paso (y de sus sub-pasos), en orden. */
+function stepAttachments(step) {
+  return [...(step.attachments || []), ...(step.steps || []).flatMap(stepAttachments)];
+}
+
+const sameAttachment = (a, b) =>
+  a === b || (a.name === b.name && a.contentType === b.contentType && (a.path ?? null) === (b.path ?? null) &&
+    (a.body?.length ?? null) === (b.body?.length ?? null));
 
 /** Título legible → id de automatización: "Bloque › título" (o solo el título). */
 function defaultAutomationId(test) {
@@ -121,7 +171,7 @@ class QAtlasReporter {
     this.externalId = options.externalId ?? env.QATLAS_RUN_ID ?? ciRunId(env);
     this.createMissingCases = options.createMissingCases ?? truthy(env.QATLAS_CREATE_MISSING_CASES);
     this.createBugOnFailure = options.createBugOnFailure ?? truthy(env.QATLAS_CREATE_BUG_ON_FAILURE);
-    this.attachments = options.attachments ?? env.QATLAS_ATTACHMENTS ?? 'failed'; // failed | all | none
+    this.attachmentPolicy = attachmentPolicy(options.attachments, env);
     this.onlyProject = options.onlyProject ?? env.QATLAS_ONLY_PROJECT;
     this.failOnError = options.failOnError ?? truthy(env.QATLAS_FAIL_ON_ERROR);
     this.automationId = options.automationId ?? defaultAutomationId;
@@ -242,7 +292,9 @@ class QAtlasReporter {
       this.warn(`sin caso para "${row.key}": ${row.message ?? ''}`);
     }
 
-    if (this.attachments !== 'none') await this.uploadEvidence(entries, payloadResults, rows);
+    if (Object.values(this.attachmentPolicy).some((rule) => rule !== 'never')) {
+      await this.uploadEvidence(entries, payloadResults, rows, run);
+    }
     return this.qualityGate(run);
   }
 
@@ -272,17 +324,47 @@ class QAtlasReporter {
     }
   }
 
-  async uploadEvidence(entries, payloadResults, rows) {
+  async uploadEvidence(entries, payloadResults, rows, run) {
     const rowByKey = new Map(rows.map((row) => [row.key, row]));
+    const stepsByRunCase = new Map((run?.cases || []).map((c) => [c.id, c.step_results || []]));
     for (let index = 0; index < entries.length; index += 1) {
       const { result } = entries[index];
       const sent = payloadResults[index];
       const row = rowByKey.get(sent.test_case_code || sent.automation_id);
       if (!row?.matched || !row.test_run_case_id) continue;
-      if (this.attachments === 'failed' && sent.status !== 'failed') continue;
-      const files = (result.attachments || []).filter((a) => a.path || a.body);
-      for (const attachment of files.slice(0, MAX_ATTACHMENTS_PER_CASE)) {
-        await this.uploadOne(row, attachment);
+
+      // Evidencia por paso (#700). QAtlas muestra los adjuntos de una ejecución DENTRO
+      // de un paso: uno sin step_order queda guardado pero no se ve. Por eso:
+      //  - lo adjuntado dentro del paso N de primer nivel va al paso N del caso;
+      //  - el resto (trace, video, captura del fallo) va al paso que falló o, si
+      //    todos pasaron, al último paso del caso.
+      const caseSteps = stepsByRunCase.get(row.test_run_case_id) || [];
+      const stepCount = caseSteps.length;
+      const failedStep = caseSteps.find((step) => ['failed', 'fallido'].includes(String(step.status)));
+      const testSteps = (result.steps || []).filter((step) => step.category === 'test.step');
+      const failedTestStep = testSteps.findIndex((step) => step.error) + 1;
+      const fallbackStep =
+        (failedStep?.order ?? (failedTestStep > 0 && failedTestStep <= stepCount ? failedTestStep : undefined)) ??
+        (stepCount || 1);
+
+      const uploads = [];
+      const inSteps = [];
+      testSteps.forEach((step, stepIndex) => {
+        for (const attachment of stepAttachments(step)) {
+          inSteps.push(attachment);
+          const order = stepIndex + 1;
+          uploads.push({ attachment, stepOrder: stepCount && order > stepCount ? fallbackStep : order });
+        }
+      });
+      for (const attachment of result.attachments || []) {
+        if (!inSteps.some((other) => sameAttachment(other, attachment))) uploads.push({ attachment, stepOrder: fallbackStep });
+      }
+
+      const files = uploads.filter(
+        ({ attachment }) => (attachment.path || attachment.body) && shouldUpload(this.attachmentPolicy, attachment, sent.status)
+      );
+      for (const { attachment, stepOrder } of files.slice(0, MAX_ATTACHMENTS_PER_CASE)) {
+        await this.uploadOne(row, attachment, stepOrder);
       }
       if (files.length > MAX_ATTACHMENTS_PER_CASE) {
         this.warn(`"${row.key}" tiene ${files.length} adjuntos; solo se suben ${MAX_ATTACHMENTS_PER_CASE}.`);
@@ -290,12 +372,14 @@ class QAtlasReporter {
     }
   }
 
-  async uploadOne(row, attachment) {
+  async uploadOne(row, attachment, stepOrder) {
     const type = String(attachment.contentType || '').split(';')[0];
     let name = attachment.path ? path.basename(attachment.path) : attachment.name;
     // Un adjunto en memoria (testInfo.attach con `body`) trae solo un nombre
     // ("captura"): sin extensión se vería como un archivo sin tipo en QAtlas.
-    if (!path.extname(name) && EXTENSIONS[type]) name += EXTENSIONS[type];
+    // "paso Analizar (WCAG 2.1 AA)" no tiene extensión aunque path.extname vea ".1 AA)".
+    const knownExtension = Object.values(EXTENSIONS).includes(path.extname(name).toLowerCase());
+    if (!knownExtension && EXTENSIONS[type]) name += EXTENSIONS[type];
     try {
       const body = attachment.body ?? fs.readFileSync(attachment.path);
       const limit = type.startsWith('video/') ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
@@ -306,6 +390,7 @@ class QAtlasReporter {
       const form = new FormData();
       form.append('entity_type', 'test_run_case');
       form.append('entity_id', String(row.test_run_case_id));
+      if (stepOrder) form.append('step_order', String(stepOrder));
       form.append('file', new Blob([body], { type }), name);
       const response = await fetch(`${this.url}/attachments`, {
         method: 'POST',
@@ -321,3 +406,4 @@ class QAtlasReporter {
 
 module.exports = QAtlasReporter;
 module.exports.default = QAtlasReporter;
+module.exports.attachmentPolicy = attachmentPolicy;

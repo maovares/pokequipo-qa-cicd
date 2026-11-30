@@ -18,7 +18,9 @@
     "test:a11y": "playwright test --grep @a11y",
     "test:smoke": "playwright test --grep @smoke",
     "lhci": "lhci autorun",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run build && playwright test --grep-invert @smoke"
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build && playwright test --grep-invert @smoke",
+    "qatlas:check": "node scripts/qatlas-sync.mjs --check",
+    "qatlas:sync": "node scripts/qatlas-sync.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

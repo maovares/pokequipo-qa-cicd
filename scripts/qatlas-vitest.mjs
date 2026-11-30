@@ -41,6 +41,7 @@ try {
   fallar(`no se pudo leer ${archivo} (${error.message})`);
 }
 
+const archivoDe = new Map();
 const resultados = reporte.testResults.flatMap((suite) =>
   suite.assertionResults.map((t) => ({
     // ID de automatización estable: "<etapa> › <describe> › <título>"
@@ -51,8 +52,15 @@ const resultados = reporte.testResults.flatMap((suite) =>
       ? `${relative(process.cwd(), suite.name)}\n${t.failureMessages.join('\n')}`.slice(0, 4000)
       : undefined,
     duration_ms: Math.round(t.duration ?? 0) || undefined,
+    _archivo: relative(process.cwd(), suite.name),
+    _errores: t.failureMessages ?? [],
   })),
 );
+for (const r of resultados) {
+  archivoDe.set(r.automation_id, { archivo: r._archivo, errores: r._errores, duracion: r.duration_ms });
+  delete r._archivo;
+  delete r._errores;
+}
 if (resultados.length === 0) fallar('el reporte no trae pruebas');
 
 const run = {
@@ -95,6 +103,59 @@ console.log(
     ` → ${web}/test-runs/${ejecucion.code}`,
 );
 for (const fila of rows.filter((r) => !r.matched)) console.log(`[QAtlas]   sin caso: ${fila.key}`);
+
+// EVIDENCIA: un log por caso ejecutado, subido al paso que falló o, si pasó, al último
+// paso del caso (QAtlas muestra la evidencia de una ejecución dentro de sus pasos).
+const pasosDe = new Map((ejecucion.cases ?? []).map((c) => [c.id, c.step_results ?? []]));
+const NOMBRE_ESTADO = { passed: 'APROBADO', failed: 'FALLIDO', skipped: 'OMITIDO (pendiente)' };
+let evidencias = 0;
+for (const fila of rows.filter((r) => r.matched && r.test_run_case_id)) {
+  const resultado = resultados.find((r) => r.automation_id === fila.key);
+  if (!resultado) continue;
+  const extra = archivoDe.get(fila.key) ?? {};
+  const pasos = pasosDe.get(fila.test_run_case_id) ?? [];
+  const pasoFallido = pasos.find((p) => p.status === 'fallido');
+  const paso = pasoFallido?.order ?? (pasos.length || 1);
+  const log = [
+    'EVIDENCIA DE EJECUCIÓN AUTOMATIZADA',
+    '===================================',
+    `Caso (ID de automatización): ${fila.key}`,
+    `Código en QAtlas:            ${fila.test_case_code ?? '—'}`,
+    `Etapa del pipeline:          ${etapa} (Vitest)`,
+    `Archivo de prueba:           ${extra.archivo ?? '—'}`,
+    `Resultado:                   ${NOMBRE_ESTADO[resultado.status] ?? resultado.status}`,
+    `Duración:                    ${extra.duracion ?? 0} ms`,
+    `Fecha (UTC):                 ${new Date().toISOString()}`,
+    `Ambiente:                    ${run.environment ?? '—'}`,
+    `Rama / commit:               ${run.branch ?? '—'} / ${run.commit_sha ?? '—'}`,
+    `Corrida de CI:               ${run.ci_url ?? '—'}`,
+    '',
+    resultado.status === 'failed'
+      ? `Detalle del fallo:\n${(extra.errores ?? []).join('\n').slice(0, 6000)}`
+      : resultado.status === 'passed'
+        ? 'Todas las verificaciones (expect) del caso se cumplieron con los datos de prueba de sus pasos.'
+        : 'La prueba está pendiente de implementar (it.todo) o fue omitida.',
+    '',
+  ].join('\n');
+  const nombre = `evidencia-${etapa}-${fila.test_case_code ?? fila.test_run_case_id}.txt`;
+  const formulario = new FormData();
+  formulario.append('entity_type', 'test_run_case');
+  formulario.append('entity_id', String(fila.test_run_case_id));
+  formulario.append('step_order', String(paso));
+  formulario.append('file', new Blob([log], { type: 'text/plain' }), nombre);
+  try {
+    const subida = await fetch(`${env.QATLAS_URL.replace(/\/$/, '')}/attachments`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.QATLAS_TOKEN}` },
+      body: formulario,
+    });
+    if (subida.ok) evidencias += 1;
+    else avisar(`no se pudo subir la evidencia de "${fila.key}" (${subida.status})`);
+  } catch (error) {
+    avisar(`no se pudo subir la evidencia de "${fila.key}" (${error.message})`);
+  }
+}
+console.log(`[QAtlas] ${etapa}: ${evidencias} evidencias (log por caso) adjuntas.`);
 
 // Deja el id de la ejecución como salida del job, para la compuerta de calidad.
 if (env.GITHUB_OUTPUT) {

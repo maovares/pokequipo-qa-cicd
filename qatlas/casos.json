@@ -1,0 +1,571 @@
+{
+  "$comentario": "Catálogo de casos de prueba (especificación ISTQB / ISO 29119-3). Fuente única: scripts/qatlas-sync.mjs los crea o actualiza en QAtlas, y scripts/qatlas-sync.mjs --check verifica que cada prueba automatizada tenga su caso aquí (y al revés). 'id' = ID de automatización = título de la prueba con su etapa y bloques. En las pruebas E2E, cada paso es un test.step con el mismo título.",
+  "grupos": [
+    {
+      "prefijo": "unit",
+      "etapa": "1 · Commit › Unitarias",
+      "nivel": "Componente (unitaria)",
+      "tipo": "Funcional",
+      "categoria": "unitaria",
+      "herramienta": "Vitest",
+      "precondiciones": "Dependencias instaladas (npm ci). Sin red ni navegador: la lógica se prueba aislada.",
+      "casos": [
+        {
+          "id": "Efectividad de tipos › un tipo defensor: ×2, ×½, ×0 y ×1 según la tabla",
+          "requisito": "REQ-EFECTIVIDAD", "prioridad": "urgente", "tecnica": "Partición de equivalencia (una entrada por clase de resultado: débil, resistente, inmune, neutro)",
+          "objetivo": "Verificar que el multiplicador contra un solo tipo defensor sale de la tabla oficial para cada clase de resultado.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular multiplicadorContra(ataque, [defensor]) para un ataque débil", "datos": "Agua → Fuego", "esperado": "×2" },
+            { "accion": "Calcular para un ataque resistido", "datos": "Fuego → Agua", "esperado": "×½ (0.5)" },
+            { "accion": "Calcular para un ataque sin efecto", "datos": "Eléctrico → Tierra", "esperado": "×0" },
+            { "accion": "Calcular para un ataque neutro (fuera de la tabla)", "datos": "Normal → Fuego", "esperado": "×1" }
+          ]
+        },
+        {
+          "id": "Efectividad de tipos › dos tipos defensores: los multiplicadores se multiplican",
+          "requisito": "REQ-EFECTIVIDAD", "prioridad": "urgente", "tecnica": "Tabla de decisión (combinaciones débil/neutro/resistente/inmune en cada tipo)",
+          "objetivo": "Verificar que con dos tipos defensores el resultado es el PRODUCTO de los multiplicadores de cada tipo.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular con dos debilidades", "datos": "Planta → Agua/Tierra (2 × 2)", "esperado": "×4" },
+            { "accion": "Calcular con una debilidad y una resistencia", "datos": "Fuego → Planta/Agua (2 × ½)", "esperado": "×1" },
+            { "accion": "Calcular con dos resistencias", "datos": "Hielo → Fuego/Agua (½ × ½)", "esperado": "×¼ (0.25)" },
+            { "accion": "Calcular con una inmunidad", "datos": "Tierra → Volador/Eléctrico (0 × 2)", "esperado": "×0: la inmunidad gana siempre" }
+          ]
+        },
+        {
+          "id": "Debilidades de un Pokémon › Pikachu (Eléctrico) solo es débil a Tierra",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Caso típico (escenario de uso)",
+          "objetivo": "Verificar la lista de debilidades de un Pokémon de un solo tipo.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular calcularDebilidades(tipos)", "datos": "['electric'] (Pikachu)", "esperado": "Exactamente [{ tipo: ground, valor: 2 }]" }
+          ]
+        },
+        {
+          "id": "Debilidades de un Pokémon › Charizard (Fuego/Volador): Roca ×4 primero, de mayor a menor",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Caso típico + verificación de orden",
+          "objetivo": "Verificar que las debilidades de un Pokémon de dos tipos incluyen el ×4 y se ordenan de mayor a menor.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular calcularDebilidades(tipos)", "datos": "['fire', 'flying'] (Charizard)", "esperado": "El primer elemento es Roca ×4" },
+            { "accion": "Revisar el orden completo", "datos": "—", "esperado": "Roca, Agua, Eléctrico (de mayor a menor multiplicador)" },
+            { "accion": "Revisar que no haya neutros ni resistencias", "datos": "—", "esperado": "Todos los valores son mayores que 1" }
+          ]
+        },
+        {
+          "id": "Debilidades de un Pokémon › acepta uno o dos tipos y rechaza 0 o 3",
+          "requisito": "REQ-EFECTIVIDAD", "prioridad": "media", "tecnica": "Análisis de valores límite (cantidad de tipos: 0 | 1 | 2 | 3)",
+          "objetivo": "Verificar los límites de la cantidad de tipos que admite el cálculo.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular con 0 tipos", "datos": "[]", "esperado": "Error \"Un Pokémon tiene uno o dos tipos\"" },
+            { "accion": "Calcular con 1 tipo", "datos": "['fire']", "esperado": "Sin error" },
+            { "accion": "Calcular con 2 tipos", "datos": "['fire', 'water']", "esperado": "Sin error" },
+            { "accion": "Calcular con 3 tipos", "datos": "['fire', 'water', 'grass']", "esperado": "Error \"Un Pokémon tiene uno o dos tipos\"" }
+          ]
+        },
+        {
+          "id": "Debilidades de un Pokémon › Gyarados (Agua/Volador) recibe ×4 de Eléctrico",
+          "requisito": "REQ-EFECTIVIDAD", "prioridad": "alta", "tecnica": "Caso típico (doble debilidad)",
+          "objetivo": "Verificar una doble debilidad real. LABORATORIO A1: lo implementa el estudiante.",
+          "archivo": "tests/unit/debilidades.test.ts", "laboratorio": "A1",
+          "pasos": [
+            { "accion": "Calcular multiplicadorContra('electric', tipos)", "datos": "['water', 'flying'] (Gyarados)", "esperado": "×4" },
+            { "accion": "Calcular calcularDebilidades(tipos)", "datos": "['water', 'flying']", "esperado": "El primer elemento es Eléctrico ×4" }
+          ]
+        },
+        {
+          "id": "Resistencias de un Pokémon › Gengar (Fantasma/Veneno): inmunidades primero",
+          "requisito": "REQ-EFECTIVIDAD", "prioridad": "media", "tecnica": "Caso típico + verificación de orden",
+          "objetivo": "Verificar que las resistencias incluyen las inmunidades (×0) y se ordenan de menor a mayor.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular calcularResistencias(tipos)", "datos": "['ghost', 'poison'] (Gengar)", "esperado": "El primer elemento vale ×0" },
+            { "accion": "Revisar las inmunidades", "datos": "—", "esperado": "Exactamente Normal y Lucha con ×0" }
+          ]
+        },
+        {
+          "id": "Análisis del equipo › cuenta débiles y resistentes por tipo de ataque",
+          "requisito": "REQ-ANALISIS", "prioridad": "media", "tecnica": "Caso típico",
+          "objetivo": "Verificar el conteo de miembros débiles y resistentes para un tipo de ataque.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular resumenDelEquipo(equipo) y tomar la fila de ataque Agua", "datos": "Equipo: Fuego, Planta, Agua", "esperado": "débiles: 1 (Fuego), resistentes: 2 (Planta y Agua), crítica: no" }
+          ]
+        },
+        {
+          "id": "Análisis del equipo › crítica desde 3 débiles sin resistencias (límite 2/3)",
+          "requisito": "REQ-ANALISIS", "prioridad": "alta", "tecnica": "Análisis de valores límite (regla \"3 o más débiles\")",
+          "objetivo": "Verificar el límite exacto en que una debilidad pasa a ser crítica.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular la fila de ataque Roca con 2 miembros débiles", "datos": "Equipo: Fuego, Hielo", "esperado": "crítica: no" },
+            { "accion": "Calcular la fila de ataque Roca con 3 miembros débiles", "datos": "Equipo: Fuego, Hielo, Volador", "esperado": "crítica: sí" }
+          ]
+        },
+        {
+          "id": "Análisis del equipo › una sola resistencia anula la crítica",
+          "requisito": "REQ-ANALISIS", "prioridad": "media", "tecnica": "Tabla de decisión (débiles ≥ 3 y resistentes = 0)",
+          "objetivo": "Verificar que la segunda condición de la regla (nadie que resista) se evalúa.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular la fila de ataque Roca", "datos": "Equipo: Fuego, Hielo, Volador, Acero", "esperado": "débiles: 3, resistentes: 1, crítica: no" }
+          ]
+        },
+        {
+          "id": "Análisis del equipo › un equipo vacío no tiene debilidades",
+          "requisito": "REQ-ANALISIS", "prioridad": "baja", "tecnica": "Valor límite (equipo vacío)",
+          "objetivo": "Verificar el caso borde del equipo vacío.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Calcular resumenDelEquipo([])", "datos": "Equipo vacío", "esperado": "Las 18 filas tienen 0 débiles y ninguna es crítica" }
+          ]
+        },
+        {
+          "id": "Formato de multiplicadores › muestra ×4, ×2, ×½, ×¼ y ×0",
+          "requisito": "REQ-EFECTIVIDAD", "prioridad": "baja", "tecnica": "Partición de equivalencia (un valor por formato)",
+          "objetivo": "Verificar el texto que se muestra para cada multiplicador posible.",
+          "archivo": "tests/unit/debilidades.test.ts",
+          "pasos": [
+            { "accion": "Formatear multiplicadores enteros", "datos": "4, 2, 0", "esperado": "\"×4\", \"×2\", \"×0\"" },
+            { "accion": "Formatear multiplicadores fraccionarios", "datos": "0.5, 0.25", "esperado": "\"×½\", \"×¼\"" }
+          ]
+        },
+        {
+          "id": "Reglas del equipo › agrega a un equipo con espacio sin modificar el original",
+          "requisito": "REQ-EQUIPO", "prioridad": "alta", "tecnica": "Caso típico",
+          "objetivo": "Verificar que agregar devuelve un equipo nuevo y no muta el anterior (inmutabilidad).",
+          "archivo": "tests/unit/equipo.test.ts",
+          "pasos": [
+            { "accion": "Agregar un Pokémon a un equipo de 2", "datos": "Equipo [1, 2] + Pokémon 99", "esperado": "ok: true y equipo [1, 2, 99]" },
+            { "accion": "Revisar el equipo original", "datos": "—", "esperado": "Sigue teniendo 2 miembros" }
+          ]
+        },
+        {
+          "id": "Reglas del equipo › no permite agregar dos veces el mismo Pokémon",
+          "requisito": "REQ-EQUIPO", "prioridad": "alta", "tecnica": "Partición de equivalencia (Pokémon nuevo / ya presente)",
+          "objetivo": "Verificar la regla de no repetidos.",
+          "archivo": "tests/unit/equipo.test.ts",
+          "pasos": [
+            { "accion": "Agregar un Pokémon que ya está en el equipo", "datos": "Equipo [1, 2] + Pokémon 1", "esperado": "ok: false, motivo: repetido" }
+          ]
+        },
+        {
+          "id": "Reglas del equipo › límite de 6 miembros (valores límite 5, 6 y 7)",
+          "requisito": "REQ-EQUIPO", "prioridad": "urgente", "tecnica": "Análisis de valores límite (5 | 6 | 7 miembros)",
+          "objetivo": "Verificar el límite máximo del equipo justo antes, en y después del límite.",
+          "archivo": "tests/unit/equipo.test.ts",
+          "pasos": [
+            { "accion": "Revisar un equipo de 5 y agregar uno", "datos": "5 miembros + Pokémon 99", "esperado": "equipoLleno: false; ok: true" },
+            { "accion": "Revisar un equipo de 6", "datos": "6 miembros", "esperado": "equipoLleno: true" },
+            { "accion": "Intentar agregar el 7.º", "datos": "6 miembros + Pokémon 99", "esperado": "ok: false, motivo: lleno; el equipo sigue con 6" }
+          ]
+        },
+        {
+          "id": "Reglas del equipo › quita un miembro por su número",
+          "requisito": "REQ-EQUIPO", "prioridad": "media", "tecnica": "Caso típico",
+          "objetivo": "Verificar que quitar elimina solo el miembro indicado.",
+          "archivo": "tests/unit/equipo.test.ts",
+          "pasos": [
+            { "accion": "Quitar el miembro 2", "datos": "Equipo [1, 2, 3]", "esperado": "Equipo [1, 3]" }
+          ]
+        },
+        {
+          "id": "Normalización de la búsqueda › ignora mayúsculas, espacios, puntos, apóstrofos y tildes",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Partición de equivalencia (una entrada por regla de normalización) + valor límite (solo espacios)",
+          "objetivo": "Verificar que el texto escrito se convierte en el nombre que entiende la API.",
+          "archivo": "tests/unit/equipo.test.ts",
+          "pasos": [
+            { "accion": "Normalizar espacios y mayúsculas", "datos": "\"  Pikachu \"", "esperado": "\"pikachu\"" },
+            { "accion": "Normalizar puntos y espacios intermedios", "datos": "\"Mr. Mime\"", "esperado": "\"mr-mime\"" },
+            { "accion": "Normalizar apóstrofos", "datos": "\"Farfetch'd\"", "esperado": "\"farfetchd\"" },
+            { "accion": "Normalizar tildes", "datos": "\"Flabébé\"", "esperado": "\"flabebe\"" },
+            { "accion": "Normalizar un número", "datos": "\"25\"", "esperado": "\"25\"" },
+            { "accion": "Normalizar solo espacios", "datos": "\"   \"", "esperado": "\"\" (vacío)" }
+          ]
+        },
+        {
+          "id": "Mapeo de la respuesta de la API › traduce la respuesta al modelo de la app",
+          "requisito": "REQ-API", "prioridad": "alta", "tecnica": "Caso típico con datos reales guardados (fixture)",
+          "objetivo": "Verificar la traducción de la respuesta de la PokéAPI al modelo de la app.",
+          "archivo": "tests/unit/esquemas.test.ts",
+          "pasos": [
+            { "accion": "Validar y mapear la respuesta guardada", "datos": "tests/fixtures/charizard.json", "esperado": "id 6, nombre charizard, tipos [fire, flying]" },
+            { "accion": "Revisar imagen y estadísticas", "datos": "—", "esperado": "Imagen de arte oficial; HP mayor que 0" }
+          ]
+        },
+        {
+          "id": "Mapeo de la respuesta de la API › usa el sprite básico si no hay arte oficial",
+          "requisito": "REQ-API", "prioridad": "media", "tecnica": "Partición de equivalencia (con / sin arte oficial)",
+          "objetivo": "Verificar el valor alternativo de la imagen.",
+          "archivo": "tests/unit/esquemas.test.ts",
+          "pasos": [
+            { "accion": "Mapear una respuesta sin sprites.other", "datos": "charizard con sprites = { front_default: https://x.test/6.png }", "esperado": "imagen = https://x.test/6.png" }
+          ]
+        },
+        {
+          "id": "Mapeo de la respuesta de la API › respeta el orden de los slots aunque la API los mande desordenados",
+          "requisito": "REQ-API", "prioridad": "media", "tecnica": "Adivinación de errores (orden de la respuesta)",
+          "objetivo": "Verificar que el tipo principal es el del slot 1, no el primero que llegue.",
+          "archivo": "tests/unit/esquemas.test.ts",
+          "pasos": [
+            { "accion": "Mapear charizard con los tipos en orden inverso", "datos": "types = [slot 2 flying, slot 1 fire]", "esperado": "tipos [fire, flying]" }
+          ]
+        },
+        {
+          "id": "Mapeo de la respuesta de la API › rechaza un tipo que la app no conoce",
+          "requisito": "REQ-API", "prioridad": "media", "tecnica": "Partición de equivalencia (tipo válido / no válido)",
+          "objetivo": "Verificar que el esquema rechaza tipos fuera de los 18 conocidos.",
+          "archivo": "tests/unit/esquemas.test.ts",
+          "pasos": [
+            { "accion": "Validar una respuesta con un tipo desconocido", "datos": "types = [slot 1 stellar]", "esperado": "La validación falla (success: false)" }
+          ]
+        },
+        {
+          "id": "Cliente de la PokéAPI › normaliza el texto, pide el recurso y devuelve el Pokémon mapeado",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Caso típico con doble de prueba (stub de fetch)",
+          "objetivo": "Verificar la URL pedida y el resultado del cliente, sin red.",
+          "archivo": "tests/unit/pokeapi.test.ts",
+          "pasos": [
+            { "accion": "Buscar con un fetch falso que responde 200", "datos": "\"  PIKACHU \"; respuesta tests/fixtures/pikachu.json", "esperado": "Se pide https://pokeapi.co/api/v2/pokemon/pikachu" },
+            { "accion": "Revisar el Pokémon devuelto", "datos": "—", "esperado": "id 25, tipos [electric]" }
+          ]
+        },
+        {
+          "id": "Cliente de la PokéAPI › clasifica los errores: vacío, 404, 500, sin red y contrato roto",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Tabla de decisión (condición de la respuesta → motivo del error)",
+          "objetivo": "Verificar que cada falla se traduce a un motivo de error distinto para mostrar el mensaje correcto.",
+          "archivo": "tests/unit/pokeapi.test.ts",
+          "pasos": [
+            { "accion": "Buscar un texto vacío", "datos": "\"   \"", "esperado": "ErrorPokeApi con motivo vacio" },
+            { "accion": "Buscar con respuesta 404", "datos": "\"agumon\"", "esperado": "motivo no-encontrado" },
+            { "accion": "Buscar con respuesta 500", "datos": "\"pikachu\"", "esperado": "motivo red" },
+            { "accion": "Buscar sin conexión", "datos": "fetch rechaza (TypeError)", "esperado": "motivo red" },
+            { "accion": "Buscar con una respuesta que no cumple el esquema", "datos": "{ id: 'x' }", "esperado": "motivo contrato" }
+          ]
+        }
+      ]
+    },
+    {
+      "prefijo": "component",
+      "etapa": "2 · Integración › Componentes",
+      "nivel": "Integración de componentes",
+      "tipo": "Funcional",
+      "categoria": "integracion",
+      "herramienta": "Vitest + Testing Library + MSW (jsdom)",
+      "precondiciones": "La PokéAPI está simulada con MSW usando las respuestas guardadas en tests/fixtures. localStorage vacío al empezar cada prueba.",
+      "casos": [
+        {
+          "id": "Búsqueda › muestra las debilidades de Charizard con su multiplicador",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Caso típico (flujo principal)",
+          "objetivo": "Verificar que la búsqueda integra cliente, dominio y componentes.",
+          "archivo": "tests/componentes/App.test.tsx",
+          "pasos": [
+            { "accion": "Escribir en \"Buscar Pokémon\" y pulsar Buscar", "datos": "\"Charizard\"", "esperado": "Aparece la tarjeta con el encabezado \"charizard\"" },
+            { "accion": "Revisar la lista \"Debilidades\"", "datos": "—", "esperado": "Incluye Roca con ×4" }
+          ]
+        },
+        {
+          "id": "Búsqueda › avisa cuando el Pokémon no existe",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Partición de equivalencia (nombre inexistente)",
+          "objetivo": "Verificar el mensaje para un Pokémon que no existe.",
+          "archivo": "tests/componentes/App.test.tsx",
+          "pasos": [
+            { "accion": "Buscar un nombre inexistente", "datos": "\"agumon\" (MSW responde 404)", "esperado": "Alerta: No existe \"agumon\"" }
+          ]
+        },
+        {
+          "id": "Búsqueda › muestra un error claro si la API responde algo inesperado",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "media", "tecnica": "Adivinación de errores (respuesta con otro formato)",
+          "objetivo": "Verificar que una respuesta que no cumple el contrato no rompe la página.",
+          "archivo": "tests/componentes/App.test.tsx",
+          "pasos": [
+            { "accion": "Configurar MSW para responder un JSON distinto", "datos": "{ hola: 1 }", "esperado": "—" },
+            { "accion": "Buscar un Pokémon", "datos": "\"pikachu\"", "esperado": "Alerta que menciona \"formato esperado\"" }
+          ]
+        },
+        {
+          "id": "Búsqueda › muestra un error cuando no hay conexión con la PokéAPI",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "media", "tecnica": "Adivinación de errores (sin red)",
+          "objetivo": "Verificar el mensaje sin conexión. LABORATORIO A2: lo implementa el estudiante.",
+          "archivo": "tests/componentes/App.test.tsx", "laboratorio": "A2",
+          "pasos": [
+            { "accion": "Configurar MSW para simular un error de red", "datos": "HttpResponse.error()", "esperado": "—" },
+            { "accion": "Buscar un Pokémon", "datos": "\"pikachu\"", "esperado": "Alerta: No se pudo conectar con la PokéAPI" }
+          ]
+        },
+        {
+          "id": "Equipo › agrega al equipo y no deja agregar el mismo dos veces",
+          "requisito": "REQ-EQUIPO", "prioridad": "alta", "tecnica": "Caso típico + partición (nuevo / repetido)",
+          "objetivo": "Verificar la integración tarjeta → hook del equipo → panel.",
+          "archivo": "tests/componentes/App.test.tsx",
+          "pasos": [
+            { "accion": "Buscar y pulsar \"Agregar al equipo\"", "datos": "\"pikachu\"", "esperado": "pikachu aparece en \"Miembros del equipo\"" },
+            { "accion": "Revisar el botón y el contador", "datos": "—", "esperado": "Botón \"Ya está en tu equipo\" deshabilitado; contador (1/6)" }
+          ]
+        },
+        {
+          "id": "Equipo › quita un miembro del equipo",
+          "requisito": "REQ-EQUIPO", "prioridad": "media", "tecnica": "Caso típico",
+          "objetivo": "Verificar el botón Quitar de cada miembro.",
+          "archivo": "tests/componentes/App.test.tsx",
+          "pasos": [
+            { "accion": "Agregar a pikachu", "datos": "\"pikachu\"", "esperado": "Equipo (1/6)" },
+            { "accion": "Pulsar \"Quitar pikachu\"", "datos": "—", "esperado": "Mensaje \"Tu equipo está vacío…\"" }
+          ]
+        },
+        {
+          "id": "Resumen de debilidades › no muestra nada con el equipo vacío",
+          "requisito": "REQ-ANALISIS", "prioridad": "baja", "tecnica": "Valor límite (equipo vacío)",
+          "objetivo": "Verificar que el análisis no aparece sin miembros.",
+          "archivo": "tests/componentes/ResumenDebilidades.test.tsx",
+          "pasos": [
+            { "accion": "Renderizar ResumenDebilidades", "datos": "equipo = []", "esperado": "No se renderiza nada" }
+          ]
+        },
+        {
+          "id": "Resumen de debilidades › anuncia una debilidad crítica y resalta su fila",
+          "requisito": "REQ-ANALISIS", "prioridad": "alta", "tecnica": "Caso típico",
+          "objetivo": "Verificar el anuncio accesible y el resaltado de la fila crítica.",
+          "archivo": "tests/componentes/ResumenDebilidades.test.tsx",
+          "pasos": [
+            { "accion": "Renderizar con un equipo débil a Roca", "datos": "Fuego, Hielo, Volador", "esperado": "role=status: \"Debilidad crítica: Roca\"" },
+            { "accion": "Revisar la fila Roca de la tabla", "datos": "—", "esperado": "Tiene la clase \"critica\" (resaltada)" }
+          ]
+        },
+        {
+          "id": "Resumen de debilidades › dice que no hay críticas cuando el equipo se cubre",
+          "requisito": "REQ-ANALISIS", "prioridad": "media", "tecnica": "Partición de equivalencia (sin críticas)",
+          "objetivo": "Verificar el mensaje cuando el equipo está balanceado.",
+          "archivo": "tests/componentes/ResumenDebilidades.test.tsx",
+          "pasos": [
+            { "accion": "Renderizar con un equipo balanceado", "datos": "Fuego, Agua, Planta", "esperado": "role=status: \"Sin debilidades críticas\"" }
+          ]
+        }
+      ]
+    },
+    {
+      "prefijo": "contract",
+      "etapa": "2 · Integración › Contrato API",
+      "nivel": "Integración de sistemas (contrato con la PokéAPI)",
+      "tipo": "Funcional (contrato dirigido por el consumidor)",
+      "categoria": "integracion",
+      "herramienta": "Vitest + Zod contra https://pokeapi.co",
+      "precondiciones": "Acceso a internet. La PokéAPI pública responde.",
+      "casos": [
+        {
+          "id": "Contrato PokéAPI › GET /pokemon/{nombre} cumple el esquema (un tipo, dos tipos y nombre compuesto)",
+          "requisito": "REQ-API", "prioridad": "urgente", "tecnica": "Partición de equivalencia (un tipo, dos tipos, nombre compuesto, forma especial)",
+          "objetivo": "Verificar que la respuesta real contiene todos los campos que la app usa, con el formato esperado.",
+          "archivo": "tests/contrato/pokeapi.contract.test.ts",
+          "pasos": [
+            { "accion": "GET /pokemon/pikachu y validar con PokemonApiSchema", "datos": "pikachu (un tipo)", "esperado": "Sin problemas de esquema" },
+            { "accion": "GET /pokemon/charizard y validar", "datos": "charizard (dos tipos)", "esperado": "Sin problemas de esquema" },
+            { "accion": "GET /pokemon/gengar y validar", "datos": "gengar (dos tipos, inmunidades)", "esperado": "Sin problemas de esquema" },
+            { "accion": "GET /pokemon/mr-mime y validar", "datos": "mr-mime (nombre compuesto)", "esperado": "Sin problemas de esquema" }
+          ]
+        },
+        {
+          "id": "Contrato PokéAPI › un Pokémon inexistente responde 404",
+          "requisito": "REQ-API", "prioridad": "alta", "tecnica": "Partición de equivalencia (recurso inexistente)",
+          "objetivo": "Verificar el código de estado en el que se basa el mensaje \"No existe\".",
+          "archivo": "tests/contrato/pokeapi.contract.test.ts",
+          "pasos": [
+            { "accion": "GET /pokemon/agumon", "datos": "agumon", "esperado": "HTTP 404" }
+          ]
+        },
+        {
+          "id": "Contrato PokéAPI › la API conoce los 18 tipos que usa nuestra tabla",
+          "requisito": "REQ-API", "prioridad": "media", "tecnica": "Verificación de catálogo",
+          "objetivo": "Verificar que ningún tipo de la tabla de efectividad desapareció o cambió de nombre en la API.",
+          "archivo": "tests/contrato/pokeapi.contract.test.ts",
+          "pasos": [
+            { "accion": "GET /type?limit=100", "datos": "—", "esperado": "La lista incluye los 18 tipos de src/dominio/tipos.ts" }
+          ]
+        }
+      ]
+    },
+    {
+      "prefijo": "",
+      "etapa": "3 · Pre-deploy › E2E",
+      "nivel": "Sistema",
+      "tipo": "Funcional (flujo de punta a punta)",
+      "categoria": "funcional",
+      "herramienta": "Playwright (Chromium) sobre el build (vite preview)",
+      "precondiciones": "Build del commit servido con vite preview. PokéAPI simulada con las respuestas de tests/fixtures. Navegador con almacenamiento vacío.",
+      "casos": [
+        {
+          "id": "Flujos principales › buscar un Pokémon y ver sus debilidades",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "urgente", "tecnica": "Prueba basada en casos de uso (flujo principal)",
+          "objetivo": "Verificar el flujo principal de búsqueda como lo hace una persona.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Buscar \"charizard\"", "datos": "charizard", "esperado": "Tarjeta de charizard con tipos Fuego y Volador" },
+            { "accion": "Revisar la lista \"Débil contra\"", "datos": "—", "esperado": "Exactamente: Roca ×4, Agua ×2, Eléctrico ×2, en ese orden" }
+          ]
+        },
+        {
+          "id": "Flujos principales › armar un equipo y detectar una debilidad crítica",
+          "requisito": "REQ-ANALISIS", "prioridad": "alta", "tecnica": "Prueba basada en casos de uso + transición de estado (sin crítica → crítica)",
+          "objetivo": "Verificar que el análisis cambia al agregar el miembro que provoca la debilidad crítica.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar a pikachu y gengar", "datos": "pikachu, gengar (ambos débiles a Tierra)", "esperado": "Contador (2/6); \"Sin debilidades críticas\"" },
+            { "accion": "Agregar a lucario", "datos": "lucario (tercer débil a Tierra)", "esperado": "\"Debilidad crítica: Tierra\" y la fila Tierra resaltada" }
+          ]
+        },
+        {
+          "id": "Flujos principales › armar un equipo completo de seis",
+          "requisito": "REQ-EQUIPO", "prioridad": "alta", "tecnica": "Prueba basada en casos de uso + valor límite (6)",
+          "objetivo": "Verificar el flujo de llenar el equipo. LABORATORIO B2: lo implementa el estudiante.",
+          "laboratorio": "B2",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar seis Pokémon", "datos": "pikachu, charizard, bulbasaur, gengar, gyarados, snorlax", "esperado": "Contador (6/6)" },
+            { "accion": "Buscar a lucario", "datos": "lucario", "esperado": "Botón \"Equipo lleno\" deshabilitado" }
+          ]
+        }
+      ]
+    },
+    {
+      "prefijo": "",
+      "etapa": "3 · Pre-deploy › Regresión",
+      "nivel": "Sistema",
+      "tipo": "Regresión",
+      "categoria": "regresion",
+      "herramienta": "Playwright (Chromium) sobre el build (vite preview)",
+      "precondiciones": "Build del commit servido con vite preview. PokéAPI simulada con las respuestas de tests/fixtures. Navegador con almacenamiento vacío.",
+      "casos": [
+        {
+          "id": "Regresión › no permite agregar un séptimo miembro",
+          "requisito": "REQ-EQUIPO", "prioridad": "urgente", "tecnica": "Análisis de valores límite (6 → 7) en la interfaz",
+          "objetivo": "Evitar que vuelva el error de agregar un 7.º miembro desde la interfaz (bug/ui).",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar seis Pokémon", "datos": "pikachu, charizard, bulbasaur, gengar, gyarados, snorlax", "esperado": "Contador (6/6)" },
+            { "accion": "Buscar a lucario", "datos": "lucario", "esperado": "Botón \"Equipo lleno\" deshabilitado" },
+            { "accion": "Revisar el equipo", "datos": "—", "esperado": "Sigue con 6 miembros y lucario no está" }
+          ]
+        },
+        {
+          "id": "Regresión › no permite agregar dos veces el mismo Pokémon",
+          "requisito": "REQ-EQUIPO", "prioridad": "alta", "tecnica": "Partición de equivalencia (repetido)",
+          "objetivo": "Evitar que se puedan duplicar miembros desde la interfaz.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar a pikachu", "datos": "pikachu", "esperado": "pikachu en el equipo" },
+            { "accion": "Revisar el botón y el contador", "datos": "—", "esperado": "Botón \"Ya está en tu equipo\" deshabilitado; contador (1/6)" }
+          ]
+        },
+        {
+          "id": "Regresión › el equipo se conserva al recargar la página",
+          "requisito": "REQ-EQUIPO", "prioridad": "media", "tecnica": "Transición de estado (persistencia entre sesiones)",
+          "objetivo": "Evitar que el equipo se pierda al recargar.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar a gengar", "datos": "gengar", "esperado": "gengar en el equipo" },
+            { "accion": "Recargar la página", "datos": "F5", "esperado": "gengar sigue en el equipo; contador (1/6)" }
+          ]
+        },
+        {
+          "id": "Regresión › vaciar el equipo",
+          "requisito": "REQ-EQUIPO", "prioridad": "media", "tecnica": "Caso típico",
+          "objetivo": "Evitar que se rompa el botón Vaciar.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar a snorlax", "datos": "snorlax", "esperado": "snorlax en el equipo" },
+            { "accion": "Vaciar el equipo", "datos": "Botón \"Vaciar\"", "esperado": "Mensaje \"Tu equipo está vacío…\"; contador (0/6)" }
+          ]
+        },
+        {
+          "id": "Regresión › un nombre inexistente muestra un mensaje y no rompe la página",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "alta", "tecnica": "Adivinación de errores (la página debe recuperarse)",
+          "objetivo": "Evitar que un error de búsqueda deje la página inutilizable.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Buscar \"agumon\"", "datos": "agumon", "esperado": "Alerta: No existe \"agumon\"" },
+            { "accion": "Buscar \"pikachu\"", "datos": "pikachu", "esperado": "Tarjeta de pikachu (la página se recuperó)" }
+          ]
+        },
+        {
+          "id": "Regresión › la búsqueda tolera mayúsculas y espacios",
+          "requisito": "REQ-BUSQUEDA", "prioridad": "media", "tecnica": "Partición de equivalencia (texto no normalizado)",
+          "objetivo": "Evitar que se pierda la normalización en la interfaz.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Buscar \"  PIKACHU \"", "datos": "\"  PIKACHU \" (mayúsculas y espacios)", "esperado": "Tarjeta de pikachu" }
+          ]
+        }
+      ]
+    },
+    {
+      "prefijo": "",
+      "etapa": "3 · Pre-deploy › Rendimiento y accesibilidad",
+      "nivel": "Sistema",
+      "tipo": "No funcional (accesibilidad, WCAG 2.1 AA)",
+      "categoria": "funcional",
+      "herramienta": "Playwright + axe-core",
+      "precondiciones": "Build del commit servido con vite preview. PokéAPI simulada con las respuestas de tests/fixtures.",
+      "casos": [
+        {
+          "id": "Accesibilidad › la página inicial no tiene violaciones WCAG AA",
+          "requisito": "REQ-ACCESIBILIDAD", "prioridad": "alta", "tecnica": "Revisión automatizada contra criterios WCAG 2.1 A/AA",
+          "objetivo": "Verificar la accesibilidad de la vista inicial. La evidencia incluye el informe de axe.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Analizar con axe (WCAG 2.1 AA)", "datos": "Etiquetas wcag2a, wcag2aa, wcag21a, wcag21aa", "esperado": "0 violaciones (informe axe adjunto)" }
+          ]
+        },
+        {
+          "id": "Accesibilidad › la vista con resultado y equipo no tiene violaciones WCAG AA",
+          "requisito": "REQ-ACCESIBILIDAD", "prioridad": "alta", "tecnica": "Revisión automatizada contra criterios WCAG 2.1 A/AA",
+          "objetivo": "Verificar la accesibilidad con tarjeta, equipo y tabla de análisis visibles.",
+          "pasos": [
+            { "accion": "Abrir la aplicación", "datos": "URL del build", "esperado": "Se ve el encabezado \"PokéQuipo\"" },
+            { "accion": "Agregar a charizard, gyarados y bulbasaur", "datos": "charizard, gyarados, bulbasaur", "esperado": "Tarjeta, equipo y análisis visibles" },
+            { "accion": "Analizar con axe (WCAG 2.1 AA)", "datos": "Etiquetas wcag2a, wcag2aa, wcag21a, wcag21aa", "esperado": "0 violaciones (informe axe adjunto)" }
+          ]
+        }
+      ]
+    },
+    {
+      "prefijo": "",
+      "etapa": "5 · Post-deploy › Smoke en producción",
+      "nivel": "Aceptación operacional",
+      "tipo": "Humo (smoke) en producción",
+      "categoria": "humo",
+      "herramienta": "Playwright contra el sitio publicado (GitHub Pages) y la PokéAPI real",
+      "precondiciones": "El despliegue a GitHub Pages terminó. Acceso a internet.",
+      "casos": [
+        {
+          "id": "Smoke › el sitio carga",
+          "requisito": "REQ-PRODUCCION", "prioridad": "urgente", "tecnica": "Prueba de humo",
+          "objetivo": "Verificar que el sitio publicado responde y muestra la aplicación.",
+          "pasos": [
+            { "accion": "Abrir el sitio publicado", "datos": "https://<usuario>.github.io/<repo>/", "esperado": "HTTP 200 y encabezado \"PokéQuipo\" visible" }
+          ]
+        },
+        {
+          "id": "Smoke › está desplegada la versión esperada",
+          "requisito": "REQ-PRODUCCION", "prioridad": "alta", "tecnica": "Prueba de humo (verificación de versión)",
+          "objetivo": "Verificar que producción sirve el commit recién desplegado (o el restaurado por el rollback).",
+          "pasos": [
+            { "accion": "Abrir el sitio publicado", "datos": "https://<usuario>.github.io/<repo>/", "esperado": "La página carga" },
+            { "accion": "Leer la versión del pie de página", "datos": "EXPECTED_VERSION = commit desplegado", "esperado": "\"Versión <7 primeros caracteres del commit>\"" }
+          ]
+        },
+        {
+          "id": "Smoke › busca un Pokémon contra la API real",
+          "requisito": "REQ-PRODUCCION", "prioridad": "urgente", "tecnica": "Prueba de humo (integración real)",
+          "objetivo": "Verificar la función esencial en producción, con la PokéAPI real.",
+          "pasos": [
+            { "accion": "Abrir el sitio publicado", "datos": "https://<usuario>.github.io/<repo>/", "esperado": "La página carga" },
+            { "accion": "Buscar \"pikachu\" en la PokéAPI real", "datos": "pikachu", "esperado": "Tarjeta de pikachu en menos de 15 s" }
+          ]
+        }
+      ]
+    }
+  ]
+}

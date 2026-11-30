@@ -31,20 +31,38 @@ export const test = base.extend({
 });
 export { expect };
 
-/** Pasos reutilizables (aparecen como pasos en el reporte y en QAtlas). */
-export async function buscar(page: Page, nombre: string) {
-  await test.step(`buscar "${nombre}"`, async () => {
-    await page.getByLabel('Buscar Pokémon').fill(nombre);
-    await page.getByRole('button', { name: 'Buscar' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: nombre, exact: true })).toBeVisible();
+/**
+ * Un PASO del caso de prueba (ver qatlas/casos.json): mismo título y mismo orden.
+ * Al terminar deja una captura de pantalla DENTRO del paso: el reporter de QAtlas
+ * la sube como evidencia de ese paso de la ejecución.
+ */
+export async function paso(page: Page, titulo: string, cuerpo: () => Promise<void>) {
+  await base.step(titulo, async () => {
+    await cuerpo();
+    await base.info().attach(`captura - ${titulo.replace(/["']/g, '')}`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
   });
 }
 
-export async function agregar(page: Page, nombre: string) {
-  await buscar(page, nombre);
-  await test.step(`agregar "${nombre}" al equipo`, async () => {
+/** Acciones reutilizables (sin pasos propios: el paso lo pone cada prueba). */
+export async function buscar(page: Page, nombre: string) {
+  await page.getByLabel('Buscar Pokémon').fill(nombre);
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: nombre.trim().toLowerCase(), exact: true })).toBeVisible();
+}
+
+export async function agregar(page: Page, ...nombres: string[]) {
+  for (const nombre of nombres) {
+    await buscar(page, nombre);
     await page.getByRole('button', { name: 'Agregar al equipo' }).click();
-  });
+  }
+}
+
+export async function abrir(page: Page) {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1, name: 'PokéQuipo' })).toBeVisible();
 }
 
 export const equipo = (page: Page) => page.getByRole('list', { name: 'Miembros del equipo' });

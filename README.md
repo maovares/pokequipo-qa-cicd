@@ -19,7 +19,7 @@ Material de laboratorio del curso *Aseguramiento de la Calidad del Software* (Te
 
 | Fase | Job | Qué prueba | Herramienta | Archivo(s) |
 |---|---|---|---|---|
-| 1 · Commit | Lint y tipos | Errores comunes, reglas de accesibilidad en JSX, tipos | oxlint, TypeScript | `.oxlintrc.json` |
+| 1 · Commit | Lint, tipos y trazabilidad | Errores comunes, reglas de accesibilidad en JSX, tipos; cada prueba con su caso y requisito | oxlint, TypeScript, `qatlas:check` | `.oxlintrc.json`, `qatlas/` |
 | | Unitarias | Lógica pura: tabla de tipos, debilidades, reglas del equipo | Vitest + cobertura | `tests/unit/` |
 | 2 · Integración | Contrato API | Que la **PokéAPI real** siga entregando lo que la app espera | Vitest + Zod | `tests/contrato/`, `src/api/esquemas.ts` |
 | | Componentes | La UI integrada con el dominio, con la red simulada | Testing Library + MSW | `tests/componentes/` |
@@ -86,6 +86,17 @@ Sin el token de QAtlas el pipeline funciona igual; solo no reporta resultados.
 | `QATLAS_CREATE_BUG_ON_FAILURE` | `1` | Abrir un defecto en QAtlas por cada prueba E2E que falle |
 | `QATLAS_CREATE_MISSING_CASES` | `0` | Crear en QAtlas los casos que no existan (requiere rol Test Manager) |
 
+## Diseño de pruebas (ISTQB) y evidencia
+
+El diseño de pruebas vive **en el repositorio**, versionado como el código:
+
+- `qatlas/requisitos.json`: historias de usuario con criterios de aceptación.
+- `qatlas/casos.json`: un caso por prueba automatizada, con objetivo, nivel y tipo de prueba (ISTQB), técnica de diseño (partición de equivalencia, valores límite, tabla de decisión…), precondiciones, requisito y **pasos** (acción, datos de prueba y resultado esperado).
+- `npm run qatlas:check` (fase 1 del pipeline) falla si una prueba no tiene caso, si un caso no tiene prueba o si un caso no tiene requisito o pasos.
+- El workflow **Sincronizar casos con QAtlas** (manual, rol Test Manager) publica el catálogo en QAtlas.
+
+En las pruebas E2E, **cada `paso(...)` es un paso del caso**: mismo título, mismo orden. Cada paso deja una **captura** como evidencia de ese paso en QAtlas, y cada prueba sube además su **trace** (reprodúcelo con `npx playwright show-trace`). El video está apagado; actívalo con `E2E_VIDEO=on`. Las pruebas de Vitest (sin pantalla) suben un **log de evidencia** por caso.
+
 ## Trazabilidad con QAtlas
 
 Cada prueba se relaciona con un **caso de prueba** de QAtlas por su *ID de automatización*:
@@ -95,7 +106,7 @@ Cada prueba se relaciona con un **caso de prueba** de QAtlas por su *ID de autom
 - También puedes fijar el caso explícitamente:
   `test.info().annotations.push({ type: 'qatlas', description: 'POKE-TC-12' })`.
 
-Cada corrida del pipeline crea **una ejecución** con tu usuario de GitHub, la rama y el número de corrida. Las pruebas E2E que fallan suben captura, video y trace como evidencia.
+Cada corrida del pipeline crea **una ejecución** con tu usuario de GitHub, la rama y el número de corrida, y **todas** las pruebas suben evidencia al paso correspondiente (capturas y trace en E2E; log en Vitest).
 
 ## Estructura
 

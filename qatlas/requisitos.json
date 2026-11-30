@@ -1,0 +1,100 @@
+{
+  "$comentario": "Requisitos (historias de usuario) del proyecto POKE. Fuente única: se sincronizan a QAtlas con scripts/qatlas-sync.mjs. La clave 'id' es estable y la usan los casos en 'requisito'.",
+  "requisitos": [
+    {
+      "id": "REQ-BUSQUEDA",
+      "titulo": "Buscar un Pokémon y ver sus debilidades",
+      "rol": "entrenador",
+      "quiero": "buscar un Pokémon por nombre o número y ver sus tipos y debilidades",
+      "para": "decidir si lo incluyo en mi equipo",
+      "prioridad": "alta",
+      "criterios_aceptacion": [
+        "Acepta el nombre o el número, sin importar mayúsculas, espacios, puntos, apóstrofos ni tildes (\"  Mr. Mime \" encuentra a mr-mime).",
+        "Muestra número, nombre, imagen, tipos y la lista de tipos de ataque a los que es débil, con su multiplicador (×2 o ×4), de mayor a menor.",
+        "Si el Pokémon no existe, muestra \"No existe \\\"<texto>\\\"\" y la página sigue usable.",
+        "Si no hay conexión o la API responde algo inesperado, muestra un mensaje claro sin romper la página."
+      ]
+    },
+    {
+      "id": "REQ-EFECTIVIDAD",
+      "titulo": "Calcular la efectividad de tipos según la tabla oficial",
+      "rol": "entrenador",
+      "quiero": "que el multiplicador de daño se calcule con la tabla de tipos de la generación 6 en adelante",
+      "para": "confiar en el análisis de debilidades",
+      "prioridad": "urgente",
+      "criterios_aceptacion": [
+        "Un tipo defensor: los multiplicadores posibles son ×0, ×½, ×1 y ×2 según la tabla.",
+        "Dos tipos defensores: los multiplicadores de cada tipo se multiplican entre sí (×4, ×1, ×¼, ×0…).",
+        "Un Pokémon tiene uno o dos tipos; cualquier otra cantidad es un error.",
+        "Los multiplicadores se muestran como ×4, ×2, ×½, ×¼ y ×0."
+      ]
+    },
+    {
+      "id": "REQ-EQUIPO",
+      "titulo": "Armar un equipo de hasta seis Pokémon",
+      "rol": "entrenador",
+      "quiero": "agregar, quitar y vaciar los Pokémon de mi equipo",
+      "para": "preparar un equipo de combate",
+      "prioridad": "alta",
+      "criterios_aceptacion": [
+        "El equipo admite como máximo 6 Pokémon; con 6, el botón dice \"Equipo lleno\" y está deshabilitado.",
+        "No se puede agregar dos veces el mismo Pokémon; el botón dice \"Ya está en tu equipo\".",
+        "Se puede quitar un miembro y vaciar el equipo completo.",
+        "El equipo se conserva al recargar la página.",
+        "El contador muestra (n/6)."
+      ]
+    },
+    {
+      "id": "REQ-ANALISIS",
+      "titulo": "Detectar debilidades críticas del equipo",
+      "rol": "entrenador",
+      "quiero": "ver cuántos miembros son débiles o resistentes a cada tipo de ataque",
+      "para": "corregir un equipo desbalanceado",
+      "prioridad": "media",
+      "criterios_aceptacion": [
+        "Para cada tipo de ataque, la tabla muestra cuántos miembros son débiles (>×1) y cuántos lo resisten (<×1).",
+        "Un tipo es crítico cuando 3 o más miembros son débiles y ninguno lo resiste; se resalta y se anuncia (\"Debilidad crítica: …\").",
+        "Sin tipos críticos se muestra \"Sin debilidades críticas\"; con el equipo vacío no se muestra el análisis."
+      ]
+    },
+    {
+      "id": "REQ-API",
+      "titulo": "Integración con la PokéAPI",
+      "rol": "equipo de desarrollo",
+      "quiero": "que la app solo dependa de los campos de la PokéAPI que están en el contrato",
+      "para": "detectar antes de desplegar cualquier cambio de la API que nos rompa",
+      "prioridad": "alta",
+      "criterios_aceptacion": [
+        "GET /pokemon/{nombre} devuelve id, name, types (1 o 2, con slot y nombre de tipo conocido), sprites y stats con el formato esperado.",
+        "Un Pokémon inexistente responde 404.",
+        "La API conoce los 18 tipos que usa la tabla de efectividad."
+      ]
+    },
+    {
+      "id": "REQ-ACCESIBILIDAD",
+      "titulo": "Accesibilidad WCAG 2.1 AA",
+      "rol": "persona que usa lector de pantalla o solo teclado",
+      "quiero": "usar la búsqueda, el equipo y el análisis sin barreras",
+      "para": "armar mi equipo igual que cualquier otra persona",
+      "prioridad": "alta",
+      "criterios_aceptacion": [
+        "La página no tiene violaciones WCAG 2.1 A/AA detectables automáticamente, ni vacía ni con resultados y equipo.",
+        "Todos los controles tienen nombre accesible y foco visible.",
+        "Los mensajes de error y del análisis se anuncian (role alert / status)."
+      ]
+    },
+    {
+      "id": "REQ-PRODUCCION",
+      "titulo": "Disponibilidad de la versión publicada",
+      "rol": "responsable del producto",
+      "quiero": "verificar después de cada despliegue que el sitio publicado funciona con la API real",
+      "para": "detectar fallos de producción antes que los usuarios y poder volver atrás",
+      "prioridad": "urgente",
+      "criterios_aceptacion": [
+        "El sitio publicado responde 200 y muestra la aplicación.",
+        "El pie de página muestra la versión (commit) que se acaba de desplegar.",
+        "Una búsqueda contra la PokéAPI real funciona en el sitio publicado."
+      ]
+    }
+  ]
+}

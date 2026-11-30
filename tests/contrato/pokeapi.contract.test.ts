@@ -3,9 +3,8 @@ import { PokemonApiSchema } from '../../src/api/esquemas';
 import { POKEAPI_URL } from '../../src/api/pokeapi';
 import { TIPOS } from '../../src/dominio/tipos';
 
-// PRUEBAS DE CONTRATO (consumer-driven, del lado del consumidor):
-// verifican que la API REAL sigue entregando lo que nuestra app espera.
-// Los mocks de MSW pueden "mentir"; esta etapa no.
+// PRUEBAS DE CONTRATO (dirigidas por el consumidor): verifican que la API REAL
+// sigue entregando lo que nuestra app espera. Los mocks de MSW pueden "mentir"; esta etapa no.
 async function obtener(ruta: string): Promise<unknown> {
   const respuesta = await fetch(`${POKEAPI_URL}${ruta}`);
   if (!respuesta.ok) throw new Error(`GET ${ruta} respondió ${respuesta.status}`);
@@ -13,10 +12,12 @@ async function obtener(ruta: string): Promise<unknown> {
 }
 
 describe('Contrato PokéAPI', () => {
-  it.each(['pikachu', 'charizard', 'gengar', 'mr-mime'])('/pokemon/%s cumple el esquema', async (nombre) => {
-    const resultado = PokemonApiSchema.safeParse(await obtener(`/pokemon/${nombre}`));
-    // Si falla, el reporte muestra exactamente qué campo rompió el contrato.
-    expect(resultado.error?.issues ?? []).toEqual([]);
+  it('GET /pokemon/{nombre} cumple el esquema (un tipo, dos tipos y nombre compuesto)', async () => {
+    for (const nombre of ['pikachu', 'charizard', 'gengar', 'mr-mime']) {
+      const resultado = PokemonApiSchema.safeParse(await obtener(`/pokemon/${nombre}`));
+      // Si falla, el reporte muestra exactamente qué campo rompió el contrato.
+      expect({ nombre, problemas: resultado.error?.issues ?? [] }).toEqual({ nombre, problemas: [] });
+    }
   });
 
   it('un Pokémon inexistente responde 404', async () => {
@@ -26,7 +27,6 @@ describe('Contrato PokéAPI', () => {
 
   it('la API conoce los 18 tipos que usa nuestra tabla', async () => {
     const datos = (await obtener('/type?limit=100')) as { results: { name: string }[] };
-    const nombres = datos.results.map((t) => t.name);
-    expect(nombres).toEqual(expect.arrayContaining([...TIPOS]));
+    expect(datos.results.map((t) => t.name)).toEqual(expect.arrayContaining([...TIPOS]));
   });
 });

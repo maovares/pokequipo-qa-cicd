@@ -3,8 +3,8 @@ import { aPokemon, PokemonApiSchema } from '../../src/api/esquemas';
 import charizard from '../fixtures/charizard.json';
 
 // Prueba UNITARIA del mapeo usando un fixture guardado (sin red).
-// La prueba de CONTRATO (tests/contrato) hace lo mismo contra la API real.
-describe('aPokemon', () => {
+// La prueba de CONTRATO (tests/contrato) valida lo mismo contra la API real.
+describe('Mapeo de la respuesta de la API', () => {
   it('traduce la respuesta al modelo de la app', () => {
     const p = aPokemon(PokemonApiSchema.parse(charizard));
     expect(p).toMatchObject({ id: 6, nombre: 'charizard', tipos: ['fire', 'flying'] });

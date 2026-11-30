@@ -43,7 +43,7 @@ env:
 jobs:
   # ═══════════════════════════ 1 · COMMIT ═══════════════════════════
   static:
-    name: 1 · Commit › Lint y tipos
+    name: 1 · Commit › Lint, tipos y trazabilidad
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,6 +53,8 @@ jobs:
         run: npm run lint
       - name: Verificación de tipos (TypeScript)
         run: npm run typecheck
+      - name: Trazabilidad (cada prueba tiene su caso de prueba y su requisito)
+        run: npm run qatlas:check
 
   unit:
     name: 1 · Commit › Unitarias

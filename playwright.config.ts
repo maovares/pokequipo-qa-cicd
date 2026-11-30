@@ -13,8 +13,13 @@ const reporter: ReporterDescription[] = [
   ['junit', { outputFile: 'reports/playwright-junit.xml' }],
 ];
 // Reporte a QAtlas solo si hay token (en el CI, como secret).
+// Política de evidencia: captura de cada paso y trace SIEMPRE (para que toda
+// ejecución quede evidenciada); video solo cuando se activa con E2E_VIDEO=on.
 if (process.env.QATLAS_TOKEN) {
-  reporter.push(['./qatlas/qatlas-reporter.cjs', { attachments: 'failed' }]);
+  reporter.push([
+    './qatlas/qatlas-reporter.cjs',
+    { attachments: { screenshot: 'always', trace: 'always', video: 'on-failure', other: 'always' } },
+  ]);
 }
 
 export default defineConfig({
@@ -27,8 +32,8 @@ export default defineConfig({
     baseURL,
     locale: 'es-CR',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-    trace: 'retain-on-failure',
+    trace: 'on',
+    video: process.env.E2E_VIDEO === 'on' ? 'on' : 'off',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: process.env.BASE_URL

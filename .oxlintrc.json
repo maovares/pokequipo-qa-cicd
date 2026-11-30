@@ -25,7 +25,13 @@
     "jsx-a11y/prefer-tag-over-role": "off",
     "no-console": "warn",
     "eqeqeq": "error",
-    "vitest/warn-todo": "off"
+    "vitest/warn-todo": "off",
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ]
   },
   "ignorePatterns": [
     "dist/**",
