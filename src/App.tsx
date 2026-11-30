@@ -4,7 +4,7 @@ import { Buscador } from './componentes/Buscador';
 import { PanelEquipo } from './componentes/PanelEquipo';
 import { ResumenDebilidades } from './componentes/ResumenDebilidades';
 import { TarjetaPokemon } from './componentes/TarjetaPokemon';
-import { equipoLleno, estaEnEquipo, type Pokemon } from './dominio/equipo';
+import { estaEnEquipo, MAX_EQUIPO, type Pokemon } from './dominio/equipo';
 import { useEquipo } from './hooks/useEquipo';
 
 type Estado =
@@ -45,7 +45,7 @@ export default function App() {
             <TarjetaPokemon
               pokemon={estado.pokemon}
               enEquipo={estaEnEquipo(equipo, estado.pokemon.id)}
-              equipoLleno={equipoLleno(equipo)}
+              equipoLleno={equipo.length > MAX_EQUIPO}
               onAgregar={agregar}
             />
           )}
