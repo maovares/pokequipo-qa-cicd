@@ -1,0 +1,98 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Rollback · vuelve a publicar el artefacto de una corrida anterior.
+#
+#  No recompila: despliega EXACTAMENTE el mismo dist/ que ya pasó todas las
+#  pruebas en esa corrida ("construir una vez, desplegar muchas").
+#  Después valida el rollback con el mismo smoke del pipeline.
+#
+#  Uso: Actions → Rollback → Run workflow → run_id de la última corrida verde
+#       (es el número al final de la URL: …/actions/runs/<run_id>).
+# ─────────────────────────────────────────────────────────────────────────────
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: run_id de la última corrida VERDE del "Pipeline de calidad"
+        required: true
+        type: string
+
+concurrency:
+  group: pages-rollback
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CI: true
+  QATLAS_URL: ${{ vars.QATLAS_URL }}
+  QATLAS_PROJECT: ${{ vars.QATLAS_PROJECT || 'POKE' }}
+  QATLAS_TOKEN: ${{ secrets.QATLAS_TOKEN }}
+  QATLAS_RUN_ID: gh-rollback-${{ github.run_id }}
+  QATLAS_RUN_NAME: ${{ github.actor }} · rollback a ${{ inputs.run_id }} · #${{ github.run_number }}
+
+jobs:
+  rollback:
+    name: Rollback › Re-desplegar artefacto ${{ inputs.run_id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    outputs:
+      url: ${{ steps.publicar.outputs.page_url }}
+      version: ${{ steps.origen.outputs.sha }}
+    steps:
+      - name: Verificar la corrida de origen
+        id: origen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r estado conclusion sha flujo < <(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }}" \
+            --jq '[.status, .conclusion, .head_sha, .name] | @tsv')
+          echo "Corrida ${{ inputs.run_id }}: $flujo · $estado/$conclusion · commit $sha"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::La corrida ${{ inputs.run_id }} no terminó en verde ($conclusion). Elige otra."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+      - name: Publicar versión anterior
+        id: publicar
+        uses: actions/deploy-pages@v5
+
+  smoke:
+    name: Rollback › Validar con smoke
+    needs: rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/preparar
+        with:
+          navegador: 'true'
+      - name: Smoke contra la versión restaurada
+        run: npm run test:smoke
+        env:
+          BASE_URL: ${{ needs.rollback.outputs.url }}
+          EXPECTED_VERSION: ${{ needs.rollback.outputs.version }}
+      - name: Resumen
+        if: success()
+        run: |
+          echo "### ✅ Rollback validado: producción vuelve a ${{ needs.rollback.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
