@@ -13,7 +13,10 @@ describe('Mapeo de la respuesta de la API', () => {
   });
 
   it('usa el sprite básico si no hay arte oficial', () => {
-    const sinArte = { ...charizard, sprites: { front_default: 'https://x.test/6.png' } };
+    const sinArte = {
+      ...charizard,
+      sprites: { front_default: 'https://x.test/6.png', official_artwork: { front_default: 'https://x.test/6.png' } },
+    };
     expect(aPokemon(PokemonApiSchema.parse(sinArte)).imagen).toBe('https://x.test/6.png');
   });
 

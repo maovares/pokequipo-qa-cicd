@@ -21,11 +21,7 @@ export const PokemonApiSchema = z.object({
     .max(2),
   sprites: z.object({
     front_default: z.string().url().nullable(),
-    other: z
-      .object({
-        'official-artwork': z.object({ front_default: z.string().url().nullable() }).optional(),
-      })
-      .optional(),
+    official_artwork: z.object({ front_default: z.string().url() }),
   }),
   stats: z.array(
     z.object({
@@ -43,7 +39,7 @@ export function aPokemon(api: PokemonApi): Pokemon {
     id: api.id,
     nombre: api.name,
     tipos: [...api.types].sort((a, b) => a.slot - b.slot).map((t) => t.type.name).filter(esTipo),
-    imagen: api.sprites.other?.['official-artwork']?.front_default ?? api.sprites.front_default,
+    imagen: api.sprites.official_artwork.front_default,
     estadisticas: api.stats.map((s) => ({ nombre: s.stat.name, valor: s.base_stat })),
   };
 }
