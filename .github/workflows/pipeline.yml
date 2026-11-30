@@ -36,7 +36,7 @@ env:
   QATLAS_PROJECT: ${{ vars.QATLAS_PROJECT || 'POKE' }}
   QATLAS_TOKEN: ${{ secrets.QATLAS_TOKEN }}
   QATLAS_RUN_ID: gh-${{ github.run_id }}
-  QATLAS_RUN_NAME: ${{ github.actor }} · ${{ github.head_ref || github.ref_name }} · #${{ github.run_number }}
+  QATLAS_RUN_NAME: "${{ github.actor }} · ${{ github.head_ref || github.ref_name }} · #${{ github.run_number }}"
   QATLAS_CREATE_MISSING_CASES: ${{ vars.QATLAS_CREATE_MISSING_CASES || '0' }}
   QATLAS_CREATE_BUG_ON_FAILURE: ${{ vars.QATLAS_CREATE_BUG_ON_FAILURE || '1' }}
 

@@ -32,7 +32,7 @@ env:
   QATLAS_PROJECT: ${{ vars.QATLAS_PROJECT || 'POKE' }}
   QATLAS_TOKEN: ${{ secrets.QATLAS_TOKEN }}
   QATLAS_RUN_ID: gh-rollback-${{ github.run_id }}
-  QATLAS_RUN_NAME: ${{ github.actor }} · rollback a ${{ inputs.run_id }} · #${{ github.run_number }}
+  QATLAS_RUN_NAME: "${{ github.actor }} · rollback a ${{ inputs.run_id }} · #${{ github.run_number }}"
 
 jobs:
   rollback:
