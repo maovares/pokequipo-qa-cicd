@@ -11,7 +11,7 @@ export interface Multiplicador {
  * Roca/Tierra vs Agua = 2 × 2 = ×4.
  */
 export function multiplicadorContra(atacante: Tipo, defensor: readonly Tipo[]): number {
-  return defensor.reduce((acumulado, tipo) => acumulado * efectividad(atacante, tipo), 1);
+  return Math.max(...defensor.map((tipo) => efectividad(atacante, tipo)));
 }
 
 /** Todos los tipos de ataque que hacen MÁS daño de lo normal (×2 o ×4), de mayor a menor. */
