@@ -4,33 +4,37 @@ Arma tu equipo Pokémon de seis y descubre sus debilidades. La app es pequeña a
 
 Material de laboratorio del curso *Aseguramiento de la Calidad del Software* (Tecnológico de Costa Rica).
 
-## El pipeline
+## El pipeline (Quality pipeline)
 
 ```
- 1 · COMMIT            2 · BUILD E INTEGRACIÓN        3 · PRE-DESPLIEGUE                 4 · DEPLOY      5 · POST-DEPLOY
-┌───────────────┐    ┌──────────────────┐          ┌─────────────────────────┐
-│ Lint y tipos  │─┐  │ Contrato API     │─┐        │ E2E                     │─┐
-└───────────────┘ ├─▶└──────────────────┘ ├▶ Build ▶│ Regresión               │ ├▶ Compuerta ▶ GitHub Pages ▶ Smoke
-┌───────────────┐ │  ┌──────────────────┐ │        │ Rendimiento y a11y      │─┘   de calidad                 en producción
-│ Unitarias     │─┘  │ Componentes      │─┘        └─────────────────────────┘
-└───────────────┘    └──────────────────┘
-                       Todos los resultados ──▶ QAtlas (una ejecución por corrida)
+ 1 · COMMIT                 2 · INTEGRATION              3 · PRE-DEPLOY                     4 · DEPLOY       5 · POST-DEPLOY
+┌──────────────────────┐   ┌─────────────────┐         ┌─────────────────────────────┐
+│ Lint, types &        │─┐ │ API contract    │─┐       │ E2E tests                   │─┐
+│ traceability         │ ├▶└─────────────────┘ ├▶Build▶│ Regression tests            │ ├▶ Quality ▶ GitHub Pages ▶ Smoke tests
+└──────────────────────┘ │ ┌─────────────────┐ │       │ Performance & accessibility │─┘  gate                    (production)
+┌──────────────────────┐ │ │ Component tests │─┘       └─────────────────────────────┘
+│ Unit tests           │─┘ └─────────────────┘
+└──────────────────────┘    Todos los resultados ──▶ QAtlas (un test run por pipeline run)
 ```
 
-| Fase | Job | Qué prueba | Herramienta | Archivo(s) |
+Los nombres de esta tabla son los mismos que ves en **Actions** y los que eliges como *required status checks*.
+
+| Stage | Job | Qué prueba | Tool | Archivo(s) |
 |---|---|---|---|---|
-| 1 · Commit | Lint, tipos y trazabilidad | Errores comunes, reglas de accesibilidad en JSX, tipos; cada prueba con su caso y requisito | oxlint, TypeScript, `qatlas:check` | `.oxlintrc.json`, `qatlas/` |
-| | Unitarias | Lógica pura: tabla de tipos, debilidades, reglas del equipo | Vitest + cobertura | `tests/unit/` |
-| 2 · Integración | Contrato API | Que la **PokéAPI real** siga entregando lo que la app espera | Vitest + Zod | `tests/contrato/`, `src/api/esquemas.ts` |
-| | Componentes | La UI integrada con el dominio, con la red simulada | Testing Library + MSW | `tests/componentes/` |
-| | Build | Compila **una vez**; ese artefacto se prueba y se despliega | Vite | `vite.config.ts` |
-| 3 · Pre-deploy | E2E | Flujos críticos de punta a punta | Playwright `@e2e` | `e2e/flujos.spec.ts` |
-| | Regresión | Lo que ya funcionaba y no debe romperse | Playwright `@regression` | `e2e/regresion.spec.ts` |
-| | Rendimiento y accesibilidad | WCAG 2.1 AA y presupuesto de rendimiento | axe-core, Lighthouse CI | `e2e/accesibilidad.spec.ts`, `lighthouserc.cjs` |
-| | Compuerta de calidad | % aprobado de la ejecución en QAtlas ≥ umbral | QAtlas API | `scripts/qatlas-gate.mjs` |
-| 4 · Deploy | GitHub Pages | Publica el artefacto (solo `main`) | GitHub Actions | `.github/workflows/pipeline.yml` |
-| 5 · Post-deploy | Smoke | ¿Está vivo, es la versión esperada y funciona con la API real? | Playwright `@smoke` | `e2e/smoke.spec.ts` |
-| Manual | Rollback | Re-despliega el artefacto de una corrida verde y lo valida con smoke | GitHub Actions | `.github/workflows/rollback.yml` |
+| 1 · Commit | `Lint, types & traceability` | Static analysis, reglas de accesibilidad en JSX, type check; cada test con su test case y su requirement | oxlint, TypeScript, `qatlas:check` | `.oxlintrc.json`, `qatlas/` |
+| | `Unit tests` | Lógica pura: tabla de tipos, debilidades, reglas del equipo | Vitest + coverage | `tests/unit/` |
+| 2 · Integration | `API contract` | Que la **PokéAPI real** siga entregando lo que la app espera | Vitest + Zod | `tests/contrato/`, `src/api/esquemas.ts` |
+| | `Component tests` | La UI integrada con el dominio, con la red simulada | Testing Library + MSW | `tests/componentes/` |
+| | `Build` | Compila **una vez**; ese artifact se prueba y se despliega | Vite | `vite.config.ts` |
+| 3 · Pre-deploy | `E2E tests` | Flujos críticos de punta a punta | Playwright `@e2e` | `e2e/flujos.spec.ts` |
+| | `Regression tests` | Lo que ya funcionaba y no debe romperse | Playwright `@regression` | `e2e/regresion.spec.ts` |
+| | `Performance & accessibility` | WCAG 2.1 AA y performance budget | axe-core, Lighthouse CI | `e2e/accesibilidad.spec.ts`, `lighthouserc.cjs` |
+| | `Quality gate` | Pass rate del test run en QAtlas ≥ threshold | QAtlas API | `scripts/qatlas-gate.mjs` |
+| 4 · Deploy | `GitHub Pages` | Publica el artifact (solo `main`) | GitHub Actions | `.github/workflows/pipeline.yml` |
+| 5 · Post-deploy | `Smoke tests (production)` | ¿Está vivo, es la versión esperada y funciona con la API real? | Playwright `@smoke` | `e2e/smoke.spec.ts` |
+| Manual | Workflow `Rollback` | Re-despliega el artifact de un run verde y lo valida con smoke tests | GitHub Actions | `.github/workflows/rollback.yml` |
+
+**Artifacts** de cada run: `coverage`, `dist`, `e2e-report`, `regression-report`, `quality-report`, `smoke-report`.
 
 ## Empezar
 
@@ -70,11 +74,11 @@ npx playwright show-report        # ver el reporte HTML, con trace y video de lo
 
    | Nombre | Tipo | Valor |
    |---|---|---|
-   | `QATLAS_TOKEN` | Secret | Tu token de QAtlas (perfil → Tokens de API → alcance *solo ingesta*) |
+   | `QATLAS_TOKEN` | Secret | Tu token de QAtlas (Profile → API tokens → Scope: *Ingest only (CI)*) |
    | `QATLAS_URL` | Variable | La URL del API de QAtlas que te dio tu profesor (termina en `/api`) |
    | `QATLAS_PROJECT` | Variable | `POKE` |
 
-5. Ejecuta el pipeline: **Actions → Pipeline de calidad → Run workflow**.
+5. Ejecuta el pipeline: **Actions → Quality pipeline → Run workflow**.
 
 Sin el token de QAtlas el pipeline funciona igual; solo no reporta resultados.
 
@@ -82,7 +86,7 @@ Sin el token de QAtlas el pipeline funciona igual; solo no reporta resultados.
 
 | Variable | Por defecto | Para qué |
 |---|---|---|
-| `QATLAS_MIN_PASS_RATE` | `90` | Umbral de la compuerta de calidad (%) |
+| `QATLAS_MIN_PASS_RATE` | `90` | Threshold del quality gate (%) |
 | `QATLAS_CREATE_BUG_ON_FAILURE` | `1` | Abrir un defecto en QAtlas por cada prueba E2E que falle |
 | `QATLAS_CREATE_MISSING_CASES` | `0` | Crear en QAtlas los casos que no existan (requiere rol Test Manager) |
 
@@ -93,7 +97,7 @@ El diseño de pruebas vive **en el repositorio**, versionado como el código:
 - `qatlas/requisitos.json`: historias de usuario con criterios de aceptación.
 - `qatlas/casos.json`: un caso por prueba automatizada, con objetivo, nivel y tipo de prueba (ISTQB), técnica de diseño (partición de equivalencia, valores límite, tabla de decisión…), precondiciones, requisito y **pasos** (acción, datos de prueba y resultado esperado).
 - `npm run qatlas:check` (fase 1 del pipeline) falla si una prueba no tiene caso, si un caso no tiene prueba o si un caso no tiene requisito o pasos.
-- El workflow **Sincronizar casos con QAtlas** (manual, rol Test Manager) publica el catálogo en QAtlas.
+- El workflow **Sync test cases to QAtlas** (manual, rol Test Manager) publica el catálogo en QAtlas.
 
 En las pruebas E2E, **cada `paso(...)` es un paso del caso**: mismo título, mismo orden. Cada paso deja una **captura** como evidencia de ese paso en QAtlas, y cada prueba sube además su **trace** (reprodúcelo con `npx playwright show-trace`). El video está apagado; actívalo con `E2E_VIDEO=on`. Las pruebas de Vitest (sin pantalla) suben un **log de evidencia** por caso.
 

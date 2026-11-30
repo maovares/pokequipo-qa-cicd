@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  Sincronizar casos de prueba con QAtlas (solo profesor / Test Manager).
+#  Sync test cases to QAtlas (solo profesor / Test Manager).
 #
 #  Publica en QAtlas el diseño de pruebas versionado en el repositorio:
 #  qatlas/requisitos.json (historias de usuario) y qatlas/casos.json (casos con
@@ -7,13 +7,13 @@
 #  la primera corrida del pipeline y cada vez que cambie el catálogo.
 #  Requiere QATLAS_TOKEN con rol Test Manager en el proyecto.
 # ─────────────────────────────────────────────────────────────────────────────
-name: Sincronizar casos con QAtlas
+name: Sync test cases to QAtlas
 
 on:
   workflow_dispatch:
     inputs:
       simular:
-        description: Solo mostrar qué cambiaría (no escribe en QAtlas)
+        description: Dry run (no escribe en QAtlas)
         type: boolean
         default: true
 
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   sync:
-    name: Sincronizar requisitos y casos
+    name: Sync requirements and test cases
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - name: Verificar trazabilidad del catálogo
+      - name: Check catalog traceability
         run: npm run qatlas:check
-      - name: Sincronizar con QAtlas
+      - name: Sync to QAtlas
         run: node scripts/qatlas-sync.mjs ${{ inputs.simular && '--dry-run' || '' }}

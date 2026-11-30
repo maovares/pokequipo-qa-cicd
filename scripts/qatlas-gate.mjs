@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Compuerta de calidad: consulta en QAtlas el resumen de la ejecución de esta
+ * Quality gate: consulta en QAtlas el resumen de la ejecución de esta
  * corrida y falla si el % aprobado queda bajo QATLAS_MIN_PASS_RATE.
  *
  * Variables: QATLAS_URL, QATLAS_TOKEN, QATLAS_TEST_RUN_ID (id numérico), QATLAS_MIN_PASS_RATE.
@@ -13,7 +13,7 @@ const resumen = (lineas) => env.GITHUB_STEP_SUMMARY && appendFileSync(env.GITHUB
 
 if (!env.QATLAS_URL || !env.QATLAS_TOKEN || !env.QATLAS_TEST_RUN_ID) {
   console.log('[QAtlas] sin configuración o sin ejecución: la compuerta usa solo el estado de los jobs.');
-  resumen(['### Compuerta de calidad', '', 'QAtlas no configurado: solo se exigen jobs en verde.']);
+  resumen(['### Quality gate', '', 'QAtlas no configurado: solo se exigen jobs en verde.']);
   process.exit(0);
 }
 
@@ -30,9 +30,9 @@ if (!respuesta.ok) {
 const s = await respuesta.json();
 const aprobada = s.pass_rate === null || s.pass_rate >= umbral;
 resumen([
-  `### Compuerta de calidad ${aprobada ? '✅' : '❌'}`,
+  `### Quality gate ${aprobada ? '✅' : '❌'}`,
   '',
-  '| Total | Aprobados | Fallidos | Omitidos | Inestables | % aprobado | Umbral |',
+  '| Total | Passed | Failed | Skipped | Flaky | Pass rate | Threshold |',
   '|---|---|---|---|---|---|---|',
   `| ${s.total} | ${s.passed} | ${s.failed} | ${s.skipped} | ${s.flaky} | ${s.pass_rate ?? '—'} % | ${umbral} % |`,
 ]);

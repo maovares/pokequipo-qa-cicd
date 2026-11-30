@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: run_id de la última corrida VERDE del "Pipeline de calidad"
+        description: run_id del último run VERDE de "Quality pipeline"
         required: true
         type: string
 
@@ -36,7 +36,7 @@ env:
 
 jobs:
   rollback:
-    name: Rollback › Re-desplegar artefacto ${{ inputs.run_id }}
+    name: Rollback › Redeploy artifact from run ${{ inputs.run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -50,7 +50,7 @@ jobs:
       url: ${{ steps.publicar.outputs.page_url }}
       version: ${{ steps.origen.outputs.sha }}
     steps:
-      - name: Verificar la corrida de origen
+      - name: Verify the source run
         id: origen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,12 +73,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist/
-      - name: Publicar versión anterior
+      - name: Deploy previous version
         id: publicar
         uses: actions/deploy-pages@v5
 
   smoke:
-    name: Rollback › Validar con smoke
+    name: Rollback › Smoke tests
     needs: rollback
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -87,12 +87,12 @@ jobs:
       - uses: ./.github/actions/preparar
         with:
           navegador: 'true'
-      - name: Smoke contra la versión restaurada
+      - name: Smoke tests against the restored version
         run: npm run test:smoke
         env:
           BASE_URL: ${{ needs.rollback.outputs.url }}
           EXPECTED_VERSION: ${{ needs.rollback.outputs.version }}
-      - name: Resumen
+      - name: Summary
         if: success()
         run: |
-          echo "### ✅ Rollback validado: producción vuelve a ${{ needs.rollback.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ✅ Rollback validated: production is back to ${{ needs.rollback.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"

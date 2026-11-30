@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────────────────────
-#  Pipeline de calidad · PokéQuipo
+#  Quality pipeline · PokéQuipo
 #
 #  Fases (las mismas del artículo "The Role of QA in CI/CD Pipelines"):
 #    1 · Commit              → lint + tipos, pruebas unitarias
@@ -11,7 +11,7 @@
 #  Cada fase solo corre si la anterior pasó: fallar rápido y barato.
 #  Todos los resultados llegan a UNA ejecución de QAtlas por corrida.
 # ─────────────────────────────────────────────────────────────────────────────
-name: Pipeline de calidad
+name: Quality pipeline
 
 on:
   push:
@@ -43,21 +43,21 @@ env:
 jobs:
   # ═══════════════════════════ 1 · COMMIT ═══════════════════════════
   static:
-    name: 1 · Commit › Lint, tipos y trazabilidad
+    name: 1 · Commit › Lint, types & traceability
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - name: Análisis estático (oxlint)
+      - name: Static analysis (oxlint)
         run: npm run lint
-      - name: Verificación de tipos (TypeScript)
+      - name: Type check (TypeScript)
         run: npm run typecheck
-      - name: Trazabilidad (cada prueba tiene su caso de prueba y su requisito)
+      - name: Traceability (every test has its test case and requirement)
         run: npm run qatlas:check
 
   unit:
-    name: 1 · Commit › Unitarias
+    name: 1 · Commit › Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -65,57 +65,57 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - name: Pruebas unitarias + cobertura
+      - name: Unit tests + coverage
         run: npm run test:unit -- --reporter=default --reporter=json --outputFile.json=reports/unit.json
-      - name: Reportar a QAtlas
+      - name: Report to QAtlas
         id: qatlas
         if: ${{ !cancelled() }}
         run: node scripts/qatlas-vitest.mjs reports/unit.json unit
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: cobertura
+          name: coverage
           path: coverage/
           retention-days: 7
 
   # ═══════════════════════ 2 · BUILD E INTEGRACIÓN ═══════════════════════
   contract:
-    name: 2 · Integración › Contrato API
+    name: 2 · Integration › API contract
     needs: [static, unit]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - name: Contrato con la PokéAPI real (Zod)
+      - name: Contract tests against the real PokéAPI (Zod)
         run: npm run test:contract -- --reporter=default --reporter=json --outputFile.json=reports/contract.json
-      - name: Reportar a QAtlas
+      - name: Report to QAtlas
         if: ${{ !cancelled() }}
         run: node scripts/qatlas-vitest.mjs reports/contract.json contract
 
   component:
-    name: 2 · Integración › Componentes
+    name: 2 · Integration › Component tests
     needs: [static, unit]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - name: Componentes React + MSW
+      - name: Component tests (React Testing Library + MSW)
         run: npm run test:component -- --reporter=default --reporter=json --outputFile.json=reports/component.json
-      - name: Reportar a QAtlas
+      - name: Report to QAtlas
         if: ${{ !cancelled() }}
         run: node scripts/qatlas-vitest.mjs reports/component.json component
 
   build:
-    name: 2 · Integración › Build
+    name: 2 · Integration › Build
     needs: [contract, component]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/preparar
-      - name: Compilar (una sola vez; este artefacto es el que se prueba y se despliega)
+      - name: Build once (this artifact is the one tested and deployed)
         run: npm run build
         env:
           APP_VERSION: ${{ github.sha }}
@@ -127,7 +127,7 @@ jobs:
 
   # ═══════════════════════════ 3 · PRE-DESPLIEGUE ═══════════════════════════
   e2e:
-    name: 3 · Pre-deploy › E2E
+    name: 3 · Pre-deploy › E2E tests
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -140,17 +140,17 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Flujos E2E (Playwright)
+      - name: E2E tests (Playwright)
         run: npm run test:e2e
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: reporte-e2e
+          name: e2e-report
           path: playwright-report/
           retention-days: 7
 
   regression:
-    name: 3 · Pre-deploy › Regresión
+    name: 3 · Pre-deploy › Regression tests
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -163,17 +163,17 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Suite de regresión (Playwright)
+      - name: Regression suite (Playwright)
         run: npm run test:regression
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: reporte-regresion
+          name: regression-report
           path: playwright-report/
           retention-days: 7
 
   quality:
-    name: 3 · Pre-deploy › Rendimiento y accesibilidad
+    name: 3 · Pre-deploy › Performance & accessibility
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -186,28 +186,28 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Accesibilidad WCAG AA (axe + Playwright)
+      - name: Accessibility tests WCAG 2.1 AA (axe + Playwright)
         run: npm run test:a11y
-      - name: Rendimiento (Lighthouse CI)
+      - name: Performance budget (Lighthouse CI)
         if: ${{ !cancelled() }}
         run: npm run lhci
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: reporte-calidad
+          name: quality-report
           path: |
             playwright-report/
             reports/lighthouse/
           retention-days: 7
 
   gate:
-    name: 3 · Pre-deploy › Compuerta de calidad
+    name: 3 · Pre-deploy › Quality gate
     needs: [unit, e2e, regression, quality]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: '% aprobado en QAtlas ≥ umbral'
+      - name: 'Pass rate in QAtlas ≥ threshold'
         run: node scripts/qatlas-gate.mjs
         env:
           QATLAS_TEST_RUN_ID: ${{ needs.unit.outputs.qatlas_run_id }}
@@ -237,13 +237,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist/
-      - name: Publicar
+      - name: Deploy
         id: publicar
         uses: actions/deploy-pages@v5
 
   # ═══════════════════════════ 5 · POST-DESPLIEGUE ═══════════════════════════
   smoke:
-    name: 5 · Post-deploy › Smoke en producción
+    name: 5 · Post-deploy › Smoke tests (production)
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -252,22 +252,22 @@ jobs:
       - uses: ./.github/actions/preparar
         with:
           navegador: 'true'
-      - name: Smoke contra el sitio publicado
+      - name: Smoke tests against the published site
         run: npm run test:smoke
         env:
           BASE_URL: ${{ needs.deploy.outputs.url }}
           EXPECTED_VERSION: ${{ github.sha }}
-      - name: ¿Qué hacer si falla?
+      - name: What to do if it fails
         if: failure()
         run: |
           {
-            echo '### ❌ El smoke falló en producción'
+            echo '### ❌ Smoke tests failed in production'
             echo
-            echo 'Ejecuta el workflow **Rollback** con el `run_id` de la última corrida verde de este pipeline.'
+            echo 'Ejecuta el workflow **Rollback** con el `run_id` del último pipeline run en verde.'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: reporte-smoke
+          name: smoke-report
           path: playwright-report/
           retention-days: 7
